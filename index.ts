@@ -30,8 +30,19 @@ function findScript(args: Args): Found | undefined {
 	return undefined;
 }
 
+// Without labels there is nothing to draw, so the extension asks the model for them.
+const LABEL_RULE =
+	"Label every call that runs a script (bash, codemode, MCP tools that take code: Python, Luau, JS, Cypher…) with a first-line comment in that script's own comment syntax, naming the step and what this call does: `# [build] compile the release binary` in bash or Python, `// [build] compile the release binary` in codemode or JS, `-- [build] …` in Luau or SQL. In codemode it goes on the second line when the script starts with `// @options:`, which must stay first. Use the same bracketed step name across all calls in that step, so the user can follow the progression. The label is not a reason to prefer bash: when calls are independent or chained, one labeled codemode call beats several bash calls.";
+
 /** Puts the tool name and the `[step] description` comment of any script-running call in a header above it. */
 export default function (pi: ExtensionAPI) {
+	// Appended to the chained prompt, not pushed to promptGuidelines: once any extension returns a whole
+	// systemPrompt (ponytail, pi-yaml-hooks, @parallel-web do), pi ignores structured guidelines.
+	pi.on("before_agent_start", (event) => {
+		if (event.systemPrompt.includes(LABEL_RULE)) return undefined;
+		return { systemPrompt: `${event.systemPrompt.trimEnd()}\n\n${LABEL_RULE}` };
+	});
+
 	pi.registerToolRenderer((toolName, next) => {
 		const definition = next();
 		const renderCall = definition?.renderCall;

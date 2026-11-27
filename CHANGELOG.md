@@ -5,4 +5,5 @@
 - first release. a `[step] description` comment on the first line of a script (`# [build] compile it`, `// [scan] read logs`, `-- [rig] reparent bones`) is taken off the code and shown as a header: the tool name, then the step and description, a blank line, then the call as pi draws it
 - works for any tool whose arguments carry a script (`command`, `code`, `script`, `function`, `statement`, `query`, `stdin`), including MCP proxy calls, where the header also names the inner tool
 - the separator between step and description is the comment marker the agent used (`#`, `//`, `--`, `;`, `%`)
+- appends a rule to the system prompt asking the model to label its script calls, so no `APPEND_SYSTEM.md` edit is needed
 - codemode: the label can sit on the second line, after `// @options:`; codemode's own title line is dropped since the header names the tool

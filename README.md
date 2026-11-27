@@ -37,13 +37,11 @@ the step name stays the same across all the calls in one step, so a long run rea
 pi install npm:pi-step-labels
 ```
 
-## make the agent write labels
+## the agent writes the labels
 
-the extension only draws labels, it doesn't ask for them. add an instruction to your `APPEND_SYSTEM.md` (or `AGENTS.md`), for example:
+the extension appends one rule to pi's system prompt, so the model labels its script calls on its own: every call that runs a script gets a first-line comment in that script's comment syntax, with a step name that stays the same across the calls in one step. it also tells the model the label is no reason to prefer bash over one codemode call.
 
-```markdown
-- label every call that runs a script (bash, codemode, MCP tools that take code: Python, Luau, JS, Cypher…) with a first-line comment in that script's own comment syntax, naming the step and what this call does: `# [build] compile the release binary` in bash or Python, `// [build] …` in codemode or JS, `-- [build] …` in Luau or SQL. in codemode it goes on the second line when the script starts with `// @options:`, which must stay first. same bracketed step name across all calls in that step.
-```
+the rule is appended to the prompt as other extensions leave it (ponytail, pi-yaml-hooks and others rewrite the prompt too), and its text never changes, so it doesn't break the prompt cache. you don't need to add anything to `APPEND_SYSTEM.md` or `AGENTS.md`.
 
 ## what counts as a label
 
