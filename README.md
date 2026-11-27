@@ -5,6 +5,10 @@
 
 shows what each tool call in [pi](https://github.com/badlogic/pi-mono) is for, in a header above the call.
 
+| before | after |
+| --- | --- |
+| <img src="https://raw.githubusercontent.com/cairodavila/pi-step-labels/main/assets/before.png" alt="pi tool calls without labels: a bare bash command and a codemode script" width="380"> | <img src="https://raw.githubusercontent.com/cairodavila/pi-step-labels/main/assets/stacked.png" alt="the same calls with pi-step-labels: each has the tool name and a step label with its description above the code" width="380"> |
+
 when an agent starts a script with a label comment, like `# [build] compile the release binary`, this extension takes that line off the code and draws it as a header. the tool name comes first, then the step and its description, a blank line, and the call as pi normally draws it:
 
 ```text
@@ -48,12 +52,7 @@ two styles, set with `stepLabels.style` in pi's `settings.json` (`~/.pi/agent/se
 - `stacked` (default): a blank line between the header and the call
 - `divider`: a full-width line between the header and the call
 
-```text
-bash
-build # compile the release binary
-──────────────────────────────────
-$ cargo build --release
-```
+<img src="https://raw.githubusercontent.com/cairodavila/pi-step-labels/main/assets/divider.png" alt="the divider style: a thin line separates each header from the call below it" width="380">
 
 the setting is read when a session starts; run `/reload` after changing it.
 
