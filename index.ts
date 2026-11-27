@@ -3,10 +3,10 @@ import { type Component, Container, Spacer, Text } from "@earendil-works/pi-tui"
 import { parseScriptLabel, parseShellLabel, type StepLabel } from "./label.ts";
 
 // Which argument carries the script, and how its label line looks, per tool.
-const TOOLS: Record<string, { field: string; parse: (text: string) => StepLabel | undefined }> = {
-	bash: { field: "command", parse: parseShellLabel },
-	powershell: { field: "command", parse: parseShellLabel },
-	codemode: { field: "code", parse: parseScriptLabel },
+const TOOLS: Record<string, { field: string; comment: string; parse: (text: string) => StepLabel | undefined }> = {
+	bash: { field: "command", comment: "#", parse: parseShellLabel },
+	powershell: { field: "command", comment: "#", parse: parseShellLabel },
+	codemode: { field: "code", comment: "//", parse: parseScriptLabel },
 };
 
 /** Lifts the `[step] description` comment off a bash/codemode call into a header above the call. */
@@ -35,7 +35,7 @@ export default function (pi: ExtensionAPI) {
 				let header = theme.fg("accent", theme.bold(toolName));
 				if (label) {
 					header += "\n" + theme.fg("toolTitle", theme.bold(label.step));
-					if (label.description) header += "  " + theme.fg("text", label.description);
+					if (label.description) header += theme.fg("muted", ` ${tool.comment} `) + theme.fg("text", label.description);
 				}
 				wrapper.set(header, inner);
 				return wrapper;
