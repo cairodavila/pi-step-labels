@@ -1,5 +1,5 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { Box, type Component, Container, Text } from "@earendil-works/pi-tui";
+import { type Component, Container, Spacer, Text } from "@earendil-works/pi-tui";
 import { parseScriptLabel, parseShellLabel, type StepLabel } from "./label.ts";
 
 // Which argument carries the script, and how its label line looks, per tool.
@@ -34,8 +34,8 @@ export default function (pi: ExtensionAPI) {
 
 				let header = theme.fg("accent", theme.bold(toolName));
 				if (label) {
-					header += theme.fg("borderMuted", "  │  ") + theme.fg("toolTitle", theme.bold(label.step));
-					if (label.description) header += theme.fg("muted", "  ") + theme.fg("text", label.description);
+					header += "\n" + theme.fg("toolTitle", theme.bold(label.step));
+					if (label.description) header += "  " + theme.fg("text", label.description);
 				}
 				wrapper.set(header, inner);
 				return wrapper;
@@ -44,25 +44,20 @@ export default function (pi: ExtensionAPI) {
 	});
 }
 
-/** Header line, then the original call rendering indented under it. */
+/** Tool name, then the label line, a blank line, and the original call rendering, unindented so it copies cleanly. */
 class Wrapper extends Container {
 	inner?: Component;
 	private header = new Text("", 0, 0);
-	private body = new Box(2, 0);
-
-	constructor() {
-		super();
-		this.addChild(this.header);
-		this.addChild(this.body);
-	}
 
 	set(header: string, inner: Component) {
 		this.header.setText(header);
 		if (inner !== this.inner) {
-			this.body.clear();
-			this.body.addChild(inner);
+			this.clear();
+			this.addChild(this.header);
+			this.addChild(new Spacer(1));
+			this.addChild(inner);
 			this.inner = inner;
 		}
-		this.body.invalidate();
+		this.invalidate();
 	}
 }
