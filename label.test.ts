@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseLabel } from "./label.ts";
+import { parseLabel, readStyle } from "./label.ts";
 
 test("shell label is lifted off the first line", () => {
 	assert.deepEqual(parseLabel("# [build] compile it\nmake -j8\nls"), {
@@ -40,4 +40,12 @@ test("label after codemode @options keeps the options line first", () => {
 
 test("label without description", () => {
 	assert.deepEqual(parseLabel("// [scan]\nx"), { marker: "//", step: "scan", description: "", body: "x" });
+});
+
+test("style comes from stepLabels.style, defaulting to stacked", () => {
+	assert.equal(readStyle({ stepLabels: { style: "divider" } }), "divider");
+	assert.equal(readStyle({ stepLabels: { style: "stacked" } }), "stacked");
+	assert.equal(readStyle({ stepLabels: { style: "fancy" } }), "stacked");
+	assert.equal(readStyle({}), "stacked");
+	assert.equal(readStyle(undefined), "stacked");
 });

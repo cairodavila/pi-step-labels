@@ -1,5 +1,9 @@
 # changelog
 
+## unreleased
+
+- `stepLabels.style` setting: `stacked` (default, a blank line under the header) or `divider` (a full-width line under the header)
+
 ## 0.1.0
 
 - first release. a `[step] description` comment on the first line of a script (`# [build] compile it`, `// [scan] read logs`, `-- [rig] reparent bones`) is taken off the code and shown as a header: the tool name, then the step and description, a blank line, then the call as pi draws it

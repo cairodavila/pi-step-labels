@@ -37,6 +37,26 @@ the step name stays the same across all the calls in one step, so a long run rea
 pi install npm:pi-step-labels
 ```
 
+## style
+
+two styles, set with `stepLabels.style` in pi's `settings.json` (`~/.pi/agent/settings.json`, or a project's `.pi/settings.json`):
+
+```json
+{ "stepLabels": { "style": "divider" } }
+```
+
+- `stacked` (default): a blank line between the header and the call
+- `divider`: a full-width line between the header and the call
+
+```text
+bash
+build # compile the release binary
+──────────────────────────────────
+$ cargo build --release
+```
+
+the setting is read when a session starts; run `/reload` after changing it.
+
 ## the agent writes the labels
 
 the extension appends one rule to pi's system prompt, so the model labels its script calls on its own: every call that runs a script gets a first-line comment in that script's comment syntax, with a step name that stays the same across the calls in one step. it also tells the model the label is no reason to prefer bash over one codemode call.

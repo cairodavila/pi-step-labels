@@ -1,6 +1,6 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { type Component, Container, Spacer, Text } from "@earendil-works/pi-tui";
-import { parseLabel, type StepLabel } from "./label.ts";
+import { parseLabel, readStyle, type StepLabel, type Style } from "./label.ts";
 
 // Arguments that carry a script (bash command, codemode/Luau code, Python script, Cypher statement…).
 // Prose fields like write's `content` are left out: a markdown `# [1.0.0]` heading is not a label.
@@ -36,6 +36,11 @@ const LABEL_RULE =
 
 /** Puts the tool name and the `[step] description` comment of any script-running call in a header above it. */
 export default function (pi: ExtensionAPI) {
+	let style: Style = "stacked";
+	pi.on("session_start", () => {
+		style = readStyle(pi.getSettings());
+	});
+
 	// Appended to the chained prompt, not pushed to promptGuidelines: once any extension returns a whole
 	// systemPrompt (ponytail, pi-yaml-hooks, @parallel-web do), pi ignores structured guidelines.
 	pi.on("before_agent_start", (event) => {
@@ -72,27 +77,43 @@ export default function (pi: ExtensionAPI) {
 					if (label.description) header += theme.fg("muted", ` ${label.marker} `) + theme.fg("text", label.description);
 				}
 				const out = wrapper ?? new Wrapper();
-				out.set(header, inner);
+				const separator = style === "divider" ? (line: string) => theme.fg("borderMuted", line) : undefined;
+				out.set(header, inner, separator);
 				return out;
 			},
 		};
 	});
 }
 
-/** Tool name, then the label line, a blank line, and the original call rendering, unindented so it copies cleanly. */
+/** A full-width horizontal line. */
+class Rule implements Component {
+	constructor(public paint: (line: string) => string) {}
+	render(width: number): string[] {
+		return [this.paint("─".repeat(Math.max(1, width)))];
+	}
+	invalidate() {}
+}
+
+/**
+ * Tool name, then the label line, a separator (a blank line, or a rule with `paint`), and the original call
+ * rendering, unindented so it copies cleanly.
+ */
 class Wrapper extends Container {
 	inner?: Component;
 	private header = new Text("", 0, 0);
+	private separator?: Component;
 
-	set(header: string, inner: Component) {
+	set(header: string, inner: Component, paint?: (line: string) => string) {
 		this.header.setText(header);
-		if (inner !== this.inner) {
+		if (inner !== this.inner || this.separator instanceof Rule !== !!paint) {
+			this.separator = paint ? new Rule(paint) : new Spacer(1);
 			this.clear();
 			this.addChild(this.header);
-			this.addChild(new Spacer(1));
+			this.addChild(this.separator);
 			this.addChild(inner);
 			this.inner = inner;
 		}
+		if (paint && this.separator instanceof Rule) this.separator.paint = paint;
 		this.invalidate();
 	}
 }

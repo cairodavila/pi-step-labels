@@ -21,3 +21,12 @@ export function parseLabel(text: string): StepLabel | undefined {
 	lines.splice(index, 1);
 	return { marker: match[1], step: match[2].trim(), description: match[3].trim(), body: lines.join("\n") };
 }
+
+/** How the header is separated from the call: a blank line, or a full-width rule. */
+export type Style = "stacked" | "divider";
+
+/** `stepLabels.style` from pi's settings (global, or a project's .pi/settings.json); anything else is "stacked". */
+export function readStyle(settings: unknown): Style {
+	const style = (settings as { stepLabels?: { style?: unknown } } | undefined)?.stepLabels?.style;
+	return style === "divider" ? "divider" : "stacked";
+}
