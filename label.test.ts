@@ -1,36 +1,37 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseScriptLabel, parseShellLabel } from "./label.ts";
+import { parseLabel } from "./label.ts";
 
 test("shell label is lifted off the first line", () => {
-	assert.deepEqual(parseShellLabel("# [build] compile it\nmake -j8\nls"), {
+	assert.deepEqual(parseLabel("# [build] compile it\nmake -j8\nls"), {
+		marker: "#",
 		step: "build",
 		description: "compile it",
 		body: "make -j8\nls",
 	});
 });
 
-test("shell label still streaming: no newline yet", () => {
-	assert.deepEqual(parseShellLabel("# [build] comp"), { step: "build", description: "comp", body: "" });
+test("label still streaming: no newline yet", () => {
+	assert.deepEqual(parseLabel("# [build] comp"), { marker: "#", step: "build", description: "comp", body: "" });
 });
 
-test("plain shell comments and unlabeled commands are left alone", () => {
-	assert.equal(parseShellLabel("# just a comment\nls"), undefined);
-	assert.equal(parseShellLabel("ls\n# [late] not first"), undefined);
-	assert.equal(parseShellLabel("echo '[x]'"), undefined);
+test("the marker is whatever comment syntax the script used", () => {
+	assert.equal(parseLabel("// [scan] js\nx")?.marker, "//");
+	assert.equal(parseLabel("-- [rig] luau\nprint(1)")?.marker, "--");
+	assert.equal(parseLabel("; [asm] x\nnop")?.marker, ";");
 });
 
-test("script label on line 1", () => {
-	assert.deepEqual(parseScriptLabel("// [scan] read logs\nconst r = 1;"), {
-		step: "scan",
-		description: "read logs",
-		body: "const r = 1;",
-	});
+test("plain comments, shebangs and unlabeled scripts are left alone", () => {
+	assert.equal(parseLabel("# just a comment\nls"), undefined);
+	assert.equal(parseLabel("#!/bin/bash\n# [x] second line"), undefined);
+	assert.equal(parseLabel("ls\n# [late] not first"), undefined);
+	assert.equal(parseLabel("echo '[x]'"), undefined);
 });
 
-test("script label after @options keeps the options line first", () => {
+test("label after codemode @options keeps the options line first", () => {
 	const code = '// @options: {"timeout_ms": 1000}\n// [scan] read logs\nreturn 1;';
-	assert.deepEqual(parseScriptLabel(code), {
+	assert.deepEqual(parseLabel(code), {
+		marker: "//",
 		step: "scan",
 		description: "read logs",
 		body: '// @options: {"timeout_ms": 1000}\nreturn 1;',
@@ -38,5 +39,5 @@ test("script label after @options keeps the options line first", () => {
 });
 
 test("label without description", () => {
-	assert.deepEqual(parseScriptLabel("// [scan]\nx"), { step: "scan", description: "", body: "x" });
+	assert.deepEqual(parseLabel("// [scan]\nx"), { marker: "//", step: "scan", description: "", body: "x" });
 });

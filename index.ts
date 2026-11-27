@@ -1,44 +1,67 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { type Component, Container, Spacer, Text } from "@earendil-works/pi-tui";
-import { parseScriptLabel, parseShellLabel, type StepLabel } from "./label.ts";
+import { parseLabel, type StepLabel } from "./label.ts";
 
-// Which argument carries the script, and how its label line looks, per tool.
-const TOOLS: Record<string, { field: string; comment: string; parse: (text: string) => StepLabel | undefined }> = {
-	bash: { field: "command", comment: "#", parse: parseShellLabel },
-	powershell: { field: "command", comment: "#", parse: parseShellLabel },
-	codemode: { field: "code", comment: "//", parse: parseScriptLabel },
-};
+// Arguments that carry a script (bash command, codemode/Luau code, Python script, Cypher statement…).
+// Prose fields like write's `content` are left out: a markdown `# [1.0.0]` heading is not a label.
+const CODE_KEYS = ["command", "code", "script", "function", "statement", "query", "stdin"];
 
-/** Lifts the `[step] description` comment off a bash/codemode call into a header above the call. */
+type Args = Record<string, unknown>;
+
+interface Found {
+	label?: StepLabel;
+	/** The args with the label line removed from the script field. */
+	args: Args;
+}
+
+/** The script field of a call, top level or inside an MCP proxy's `args`, with its label lifted off. */
+function findScript(args: Args): Found | undefined {
+	for (const key of CODE_KEYS) {
+		const text = args[key];
+		if (typeof text !== "string") continue;
+		const label = parseLabel(text);
+		return { label, args: label ? { ...args, [key]: label.body } : args };
+	}
+	const nested = args.args;
+	if (nested && typeof nested === "object" && !Array.isArray(nested)) {
+		const found = findScript(nested as Args);
+		if (found) return { label: found.label, args: { ...args, args: found.args } };
+	}
+	return undefined;
+}
+
+/** Puts the tool name and the `[step] description` comment of any script-running call in a header above it. */
 export default function (pi: ExtensionAPI) {
 	pi.registerToolRenderer((toolName, next) => {
 		const definition = next();
-		const tool = TOOLS[toolName];
 		const renderCall = definition?.renderCall;
-		if (!tool || !renderCall) return definition;
+		if (!renderCall) return definition;
 
 		return {
 			...definition,
 			renderCall(args, theme, context) {
-				const wrapper = (context.lastComponent as Wrapper | undefined) ?? new Wrapper();
-				const text = args?.[tool.field];
-				const label = typeof text === "string" ? tool.parse(text) : undefined;
-				const innerArgs = label ? { ...args, [tool.field]: label.body } : args;
+				const last = context.lastComponent;
+				const wrapper = last instanceof Wrapper ? last : undefined;
+				const found = args && typeof args === "object" ? findScript(args as Args) : undefined;
+				if (!found) return renderCall(args, theme, { ...context, lastComponent: wrapper ? wrapper.inner : last });
 
-				const inner = renderCall(innerArgs, theme, { ...context, args: innerArgs, lastComponent: wrapper.inner });
+				const inner = renderCall(found.args, theme, { ...context, args: found.args, lastComponent: wrapper?.inner });
 				// codemode draws its own "codemode" title first; the header already names the tool.
-				if (toolName === "codemode" && typeof text === "string" && inner instanceof Container) {
+				if (toolName === "codemode" && inner instanceof Container) {
 					const title = inner.children[0];
 					if (title) inner.removeChild(title);
 				}
 
 				let header = theme.fg("accent", theme.bold(toolName));
+				if (typeof args.tool === "string") header += " " + theme.fg("muted", args.tool);
+				const { label } = found;
 				if (label) {
 					header += "\n" + theme.fg("toolTitle", theme.bold(label.step));
-					if (label.description) header += theme.fg("muted", ` ${tool.comment} `) + theme.fg("text", label.description);
+					if (label.description) header += theme.fg("muted", ` ${label.marker} `) + theme.fg("text", label.description);
 				}
-				wrapper.set(header, inner);
-				return wrapper;
+				const out = wrapper ?? new Wrapper();
+				out.set(header, inner);
+				return out;
 			},
 		};
 	});
