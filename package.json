@@ -1,0 +1,51 @@
+{
+  "name": "pi-step-labels",
+  "version": "0.1.0",
+  "description": "shows the `[step] description` comment an agent writes on the first line of a script as a header above the tool call in pi.",
+  "type": "module",
+  "main": "index.ts",
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
+  },
+  "files": [
+    "index.ts",
+    "label.ts",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "test": "node --test label.test.ts",
+    "typecheck": "npx -p typescript tsc --noEmit --allowImportingTsExtensions --esModuleInterop --moduleResolution bundler --module esnext --target esnext --skipLibCheck index.ts"
+  },
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "tool-rendering",
+    "codemode",
+    "mcp"
+  ],
+  "author": "cairo d'avila",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cairodavila/pi-step-labels.git"
+  },
+  "homepage": "https://github.com/cairodavila/pi-step-labels#readme",
+  "bugs": {
+    "url": "https://github.com/cairodavila/pi-step-labels/issues"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.6.1",
+    "@earendil-works/pi-tui": "1.6.1"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  }
+}

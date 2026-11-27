@@ -53,7 +53,8 @@ export default function (pi: ExtensionAPI) {
 				}
 
 				let header = theme.fg("accent", theme.bold(toolName));
-				if (typeof args.tool === "string") header += " " + theme.fg("muted", args.tool);
+				const proxied = (args as Args).tool;
+				if (typeof proxied === "string") header += " " + theme.fg("muted", proxied);
 				const { label } = found;
 				if (label) {
 					header += "\n" + theme.fg("toolTitle", theme.bold(label.step));
