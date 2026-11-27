@@ -1,8 +1,9 @@
 # changelog
 
-## unreleased
+## 0.1.1
 
 - `stepLabels.style` setting: `stacked` (default, a blank line under the header) or `divider` (a full-width line under the header)
+- README: before/after and divider screenshots
 
 ## 0.1.0
 
