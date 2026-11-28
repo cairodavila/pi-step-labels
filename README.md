@@ -56,6 +56,20 @@ two styles, set with `stepLabels.style` in pi's `settings.json` (`~/.pi/agent/se
 
 the setting is read when a session starts; run `/reload` after changing it.
 
+## summary view
+
+`alt+o` switches every tool row to one line: the tool name, the step and description (or, for calls without a label, the first argument, like `read`'s path), then the status and time. a running call shows a clock that ticks every second; a finished one shows ✓ or ✗ and the duration pi recorded, which is kept in the session, so resumed history has it too. the script and its output are hidden until you press `alt+o` again. `ctrl+o` still collapses and expands output in the normal view.
+
+<img src="https://raw.githubusercontent.com/cairodavila/pi-step-labels/main/assets/summary.png" alt="the summary view: each tool call is one line with its step, description, status and time" width="540">
+
+to start every session in it:
+
+```json
+{ "stepLabels": { "view": "summary" } }
+```
+
+the summary view covers every tool with a renderer, not just the labeled ones.
+
 ## the agent writes the labels
 
 the extension appends one rule to pi's system prompt, so the model labels its script calls on its own: every call that runs a script gets a first-line comment in that script's comment syntax, with a step name that stays the same across the calls in one step. it also tells the model the label is no reason to prefer bash over one codemode call.

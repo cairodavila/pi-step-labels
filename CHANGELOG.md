@@ -1,5 +1,9 @@
 # changelog
 
+## unreleased
+
+- summary view: `alt+o` draws every tool row as one line, with the tool name, the `[step] # description` label (or the first argument), ✓/✗ and the duration, and a live clock while the call runs. `stepLabels.view: "summary"` starts sessions in it
+
 ## 0.1.1
 
 - `stepLabels.style` setting: `stacked` (default, a blank line under the header) or `divider` (a full-width line under the header)

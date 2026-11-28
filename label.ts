@@ -30,3 +30,34 @@ export function readStyle(settings: unknown): Style {
 	const style = (settings as { stepLabels?: { style?: unknown } } | undefined)?.stepLabels?.style;
 	return style === "divider" ? "divider" : "stacked";
 }
+
+/** "summary" draws each tool row as one line (label, status, time); "full" is pi's own call and result. */
+export type View = "full" | "summary";
+
+/** `stepLabels.view` from pi's settings; anything else is "full". */
+export function readView(settings: unknown): View {
+	const view = (settings as { stepLabels?: { view?: unknown } } | undefined)?.stepLabels?.view;
+	return view === "summary" ? "summary" : "full";
+}
+
+/** `340ms`, `1.2s`, `2m05s`. */
+export function formatDuration(ms: number): string {
+	if (ms < 1000) return `${Math.round(ms)}ms`;
+	if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
+	const seconds = Math.floor(ms / 1000);
+	return `${Math.floor(seconds / 60)}m${String(seconds % 60).padStart(2, "0")}s`;
+}
+
+/** First line of the first non-empty string argument, nested proxy `args` included: a path, a command, a query. */
+export function argHint(args: unknown): string {
+	if (!args || typeof args !== "object" || Array.isArray(args)) return "";
+	for (const [key, value] of Object.entries(args)) {
+		if (key === "tool") continue; // an MCP proxy's tool name is already in the header
+		if (typeof value === "string" && value.trim()) return value.trim().split("\n")[0];
+		if (key === "args") {
+			const nested = argHint(value);
+			if (nested) return nested;
+		}
+	}
+	return "";
+}

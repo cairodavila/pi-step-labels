@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseLabel, readStyle } from "./label.ts";
+import { argHint, formatDuration, parseLabel, readStyle, readView } from "./label.ts";
 
 test("shell label is lifted off the first line", () => {
 	assert.deepEqual(parseLabel("# [build] compile it\nmake -j8\nls"), {
@@ -48,4 +48,24 @@ test("style comes from stepLabels.style, defaulting to stacked", () => {
 	assert.equal(readStyle({ stepLabels: { style: "fancy" } }), "stacked");
 	assert.equal(readStyle({}), "stacked");
 	assert.equal(readStyle(undefined), "stacked");
+});
+
+test("view comes from stepLabels.view, defaulting to full", () => {
+	assert.equal(readView({ stepLabels: { view: "summary" } }), "summary");
+	assert.equal(readView({ stepLabels: { view: "tiny" } }), "full");
+	assert.equal(readView(undefined), "full");
+});
+
+test("durations read as ms, seconds, then minutes", () => {
+	assert.equal(formatDuration(340), "340ms");
+	assert.equal(formatDuration(1234), "1.2s");
+	assert.equal(formatDuration(125_000), "2m05s");
+});
+
+test("arg hint is the first line of the first string arg, through MCP proxies", () => {
+	assert.equal(argHint({ path: "src/a.ts", offset: 3 }), "src/a.ts");
+	assert.equal(argHint({ command: "ls\nmore" }), "ls");
+	assert.equal(argHint({ tool: "zen_click", args: { selector: "#go" } }), "#go");
+	assert.equal(argHint({ n: 1 }), "");
+	assert.equal(argHint(undefined), "");
 });
