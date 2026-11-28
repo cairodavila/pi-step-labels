@@ -69,6 +69,16 @@ test("clicks step a summary row to full, expanded, then back to summary", () => 
 	assert.equal(row.mode("full"), "native");
 });
 
+test("a row with nothing more to expand folds back on the second click", () => {
+	const row = new RowClicks();
+	row.track(false, false, "summary");
+	row.track(true, false, "summary");
+	assert.equal(row.mode("summary"), "full");
+	row.canExpand = false;
+	row.track(false, false, "summary");
+	assert.equal(row.mode("summary"), "summary");
+});
+
 test("redraws without a flip are not clicks", () => {
 	const row = new RowClicks();
 	row.track(false, false, "summary");

@@ -141,6 +141,9 @@ export default function (pi: ExtensionAPI) {
 		// This resolver runs once per tool row, so `built` and `row` are per row.
 		let built = false;
 		const row = new RowClicks();
+		// Whether each slot draws the same collapsed and expanded, so a click on the full row has nothing to open.
+		let callSame = false;
+		let resultSame = true; // no result yet: only the call decides
 
 		return {
 			...definition,
@@ -162,7 +165,15 @@ export default function (pi: ExtensionAPI) {
 				if (!renderResult) {
 					// A renderer that throws gets pi's own fallback, which isn't exported to call directly.
 					if (mode === "native") throw new Error("no renderResult");
+					if (mode === "full") {
+						resultSame = sameExpanded((e) => textPreview(result.content, e, theme));
+						row.canExpand = !(callSame && resultSame);
+					}
 					return textPreview(result.content, expanded, theme);
+				}
+				if (mode === "full") {
+					resultSame = sameExpanded((e) => renderResult(result, { ...options, expanded: e }, theme, probe(context, e)));
+					row.canExpand = !(callSame && resultSame);
 				}
 				const last = context.lastComponent instanceof Hidden ? undefined : context.lastComponent;
 				return renderResult(result, { ...options, expanded }, theme, { ...context, expanded, lastComponent: last });
@@ -176,6 +187,11 @@ export default function (pi: ExtensionAPI) {
 				if (mode === "summary") return summaryLine(toolName, args, theme, context);
 				stopTicker(context.state);
 				if (!renderCall) throw new Error("no renderCall");
+				if (mode === "full") {
+					const shown = (args && typeof args === "object" ? findScript(args as Args)?.args : undefined) ?? args;
+					callSame = sameExpanded((e) => renderCall(shown, theme, { ...probe(context, e), args: shown }));
+					row.canExpand = !(callSame && resultSame);
+				}
 				if (mode !== "native") context = { ...context, expanded: mode === "expanded" };
 				const last = context.lastComponent instanceof SummaryLine ? undefined : context.lastComponent;
 				const wrapper = last instanceof Wrapper ? last : undefined;
@@ -204,6 +220,21 @@ export default function (pi: ExtensionAPI) {
 			},
 		};
 	});
+}
+
+/** A render context for a throwaway draw: its own components and state copy, and no redraw requests. */
+function probe<C extends RenderContext>(context: C, expanded: boolean): C {
+	return { ...context, expanded, lastComponent: undefined, state: { ...context.state }, invalidate: () => {} };
+}
+
+/** Whether a slot draws the same lines collapsed and expanded. If drawing fails, assume expanding shows more. */
+function sameExpanded(draw: (expanded: boolean) => Component): boolean {
+	const lines = (expanded: boolean) => draw(expanded).render(200).join("\n");
+	try {
+		return lines(false) === lines(true);
+	} catch {
+		return false;
+	}
 }
 
 /** Writes `stepLabels.<key>` into the global settings.json, leaving every other key as it is. */

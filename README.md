@@ -64,7 +64,7 @@ the setting is read when a session starts; run `/reload` after changing it, or u
 
 `alt+o` switches every tool row to one line: the tool name, the step and description (or, for calls without a label, the first argument, like `read`'s path), then the status and time. a running call shows a clock that ticks every second; a finished one shows ✓ or ✗ and the duration pi recorded, which is kept in the session, so resumed history has it too. the script and its output are hidden until you press `alt+o` again. `ctrl+o` still collapses and expands output in the normal view.
 
-clicking a row in summary view opens just that row: the first click shows it the normal way, the second expands it like `ctrl+o`, the third folds it back to one line. `ctrl+o` and `alt+o` fold every row back.
+clicking a row in summary view opens just that row: the first click shows it the normal way, the second expands it like `ctrl+o`, the third folds it back to one line. when expanding would show nothing more, the second click folds it back instead. `ctrl+o` and `alt+o` fold every row back.
 
 <img src="https://raw.githubusercontent.com/cairodavila/pi-step-labels/main/assets/summary.png" alt="the summary view: each tool call is one line with its step, description, status and time" width="540">
 

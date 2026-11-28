@@ -43,15 +43,16 @@ export function readView(settings: unknown): View {
 /** How one row is drawn: pi's own way, or in summary view one line, the full call, or the full call expanded. */
 export type RowMode = "native" | "summary" | "full" | "expanded";
 
-const SUMMARY_CYCLE = ["summary", "full", "expanded"] as const;
-
 /**
  * Counts clicks on one tool row. A click flips only that row's `expanded`; ctrl+o (and the view toggle) sets every
  * row to the global value. So a flip while the global value and the view stay the same is a click, and any change
- * to either starts the row over. In summary view, clicks step summary → full → expanded → summary.
+ * to either starts the row over. In summary view, clicks step summary → full → expanded → summary, skipping
+ * expanded when it would show nothing more.
  */
 export class RowClicks {
-	private clicks = 0;
+	private stage: "summary" | "full" | "expanded" = "summary";
+	/** Whether the expanded row would show more than the full one; the renderer keeps this current. */
+	canExpand = true;
 	/** pi builds a row collapsed and then sets it to the global value; flips before that first match aren't clicks. */
 	private synced = false;
 	private expanded?: boolean;
@@ -60,9 +61,11 @@ export class RowClicks {
 
 	track(expanded: boolean, global: boolean | undefined, view: View) {
 		if (global !== this.global || view !== this.view) {
-			this.clicks = 0;
+			this.stage = "summary";
 			this.synced = false;
-		} else if (this.synced && expanded !== this.expanded) this.clicks++;
+		} else if (this.synced && expanded !== this.expanded) {
+			this.stage = this.stage === "summary" ? "full" : this.stage === "full" && this.canExpand ? "expanded" : "summary";
+		}
 		if (expanded === global) this.synced = true;
 		this.expanded = expanded;
 		this.global = global;
@@ -70,7 +73,7 @@ export class RowClicks {
 	}
 
 	mode(view: View): RowMode {
-		return view === "summary" ? SUMMARY_CYCLE[this.clicks % 3] : "native";
+		return view === "summary" ? this.stage : "native";
 	}
 }
 
