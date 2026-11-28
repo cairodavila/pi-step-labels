@@ -6,7 +6,7 @@ import {
 	getAgentDir,
 	type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
-import { type Component, Container, Spacer, Text, truncateToWidth } from "@earendil-works/pi-tui";
+import { type Component, Container, Spacer, stripTerminalSequences, Text, truncateToWidth } from "@earendil-works/pi-tui";
 import {
 	argHint,
 	formatDuration,
@@ -143,7 +143,7 @@ export default function (pi: ExtensionAPI) {
 		const row = new RowClicks();
 		// Whether each slot draws the same collapsed and expanded, so a click on the full row has nothing to open.
 		let callSame = false;
-		let resultSame = true; // no result yet: only the call decides
+		let resultSame = false; // until a final result has been compared, a click may still have more to open
 
 		return {
 			...definition,
@@ -165,13 +165,14 @@ export default function (pi: ExtensionAPI) {
 				if (!renderResult) {
 					// A renderer that throws gets pi's own fallback, which isn't exported to call directly.
 					if (mode === "native") throw new Error("no renderResult");
-					if (mode === "full") {
+					if (mode === "full" && !options.isPartial) {
 						resultSame = sameExpanded((e) => textPreview(result.content, e, theme));
 						row.canExpand = !(callSame && resultSame);
 					}
 					return textPreview(result.content, expanded, theme);
 				}
-				if (mode === "full") {
+				// Not while running: the output still grows, and bash's renderer would start a timer in the probe's state.
+				if (mode === "full" && !options.isPartial) {
 					resultSame = sameExpanded((e) => renderResult(result, { ...options, expanded: e }, theme, probe(context, e)));
 					row.canExpand = !(callSame && resultSame);
 				}
@@ -187,7 +188,7 @@ export default function (pi: ExtensionAPI) {
 				if (mode === "summary") return summaryLine(toolName, args, theme, context);
 				stopTicker(context.state);
 				if (!renderCall) throw new Error("no renderCall");
-				if (mode === "full") {
+				if (mode === "full" && !context.isPartial) {
 					const shown = (args && typeof args === "object" ? findScript(args as Args)?.args : undefined) ?? args;
 					callSame = sameExpanded((e) => renderCall(shown, theme, { ...probe(context, e), args: shown }));
 					row.canExpand = !(callSame && resultSame);
@@ -227,9 +228,17 @@ function probe<C extends RenderContext>(context: C, expanded: boolean): C {
 	return { ...context, expanded, lastComponent: undefined, state: { ...context.state }, invalidate: () => {} };
 }
 
-/** Whether a slot draws the same lines collapsed and expanded. If drawing fails, assume expanding shows more. */
+/**
+ * Whether a slot shows the same text collapsed and expanded. Compared as plain text, since the two can pad lines
+ * differently (bash's collapsed preview vs its expanded Text). If drawing fails, assume expanding shows more.
+ */
 function sameExpanded(draw: (expanded: boolean) => Component): boolean {
-	const lines = (expanded: boolean) => draw(expanded).render(200).join("\n");
+	const lines = (expanded: boolean) =>
+		draw(expanded)
+			.render(200)
+			.map((line) => stripTerminalSequences(line).trimEnd())
+			.join("\n")
+			.trim();
 	try {
 		return lines(false) === lines(true);
 	} catch {
