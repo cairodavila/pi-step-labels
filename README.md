@@ -56,17 +56,15 @@ two styles, set with `stepLabels.style` in pi's `settings.json` (`~/.pi/agent/se
 
 the setting is read when a session starts; run `/reload` after changing it, or use `/step-labels` below.
 
-## `/step-labels`
-
-`/step-labels` opens a menu with both settings; `/step-labels view summary` or `/step-labels style divider` sets one directly (tab completes the values). the change shows at once and is saved to `stepLabels` in the global `settings.json`, leaving the rest of the file as it is. a project's `.pi/settings.json` still wins over it in later sessions.
-
 ## summary view
 
 `alt+o` switches every tool row to one line: the tool name, the step and description (or, for calls without a label, the first argument, like `read`'s path), then the status and time. a running call shows a clock that ticks every second; a finished one shows ✓ or ✗ and the duration pi recorded, which is kept in the session, so resumed history has it too. the script and its output are hidden until you press `alt+o` again. `ctrl+o` still collapses and expands output in the normal view.
 
+<img src="https://raw.githubusercontent.com/cairodavila/pi-step-labels/main/assets/summary.png" alt="the summary view: four calls, one line each, with the step, description and time; two passed, one failed, and the last is still running with a ticking clock" width="380">
+
 clicking a row in summary view opens just that row: the first click shows it the normal way, the second expands it like `ctrl+o`, the third folds it back to one line. when expanding would show nothing more, the second click folds it back instead. `ctrl+o` and `alt+o` fold every row back.
 
-<img src="https://raw.githubusercontent.com/cairodavila/pi-step-labels/main/assets/summary.png" alt="the summary view: each tool call is one line with its step, description, status and time" width="540">
+<img src="https://raw.githubusercontent.com/cairodavila/pi-step-labels/main/assets/summary-open.png" alt="one codemode call clicked open to its full view, with its label header, code and result, between one-line rows" width="380">
 
 to start every session in it, run `/step-labels view summary`, or set:
 
@@ -77,6 +75,12 @@ to start every session in it, run `/step-labels view summary`, or set:
 `alt+o` itself only changes the current session.
 
 the summary view covers every tool with a renderer, not just the labeled ones.
+
+## `/step-labels`
+
+`/step-labels` opens a menu with both settings; `/step-labels view summary` or `/step-labels style divider` sets one directly (tab completes the values). the change shows at once and is saved to `stepLabels` in the global `settings.json`, leaving the rest of the file as it is. a project's `.pi/settings.json` still wins over it in later sessions.
+
+<img src="https://raw.githubusercontent.com/cairodavila/pi-step-labels/main/assets/step-labels-menu.png" alt="the /step-labels menu listing view: summary and style: stacked" width="380">
 
 ## the agent writes the labels
 

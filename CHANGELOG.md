@@ -1,10 +1,11 @@
 # changelog
 
-## unreleased
+## 0.2.0
 
 - summary view: `alt+o` draws every tool row as one line, with the tool name, the `[step] # description` label (or the first argument), ✓/✗ and the duration, and a live clock while the call runs. `stepLabels.view: "summary"` starts sessions in it
 - in summary view, clicking a row steps it through normal → expanded → one line again, skipping expanded when it would show nothing more; `ctrl+o` and `alt+o` fold every row back
 - `/step-labels` command: a menu for `view` and `style`, or `/step-labels <key> <value>`; applies at once and saves to the global `settings.json`
+- README: summary view, clicked-open row and `/step-labels` menu screenshots
 
 ## 0.1.1
 

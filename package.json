@@ -1,6 +1,6 @@
 {
   "name": "pi-step-labels",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "shows the `[step] description` comment an agent writes on the first line of a script as a header above the tool call in pi.",
   "type": "module",
   "main": "index.ts",
