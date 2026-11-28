@@ -1,15 +1,26 @@
-import type { ExtensionAPI, ToolDefinition } from "@earendil-works/pi-coding-agent";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+	type ExtensionAPI,
+	type ExtensionUIContext,
+	getAgentDir,
+	type ToolDefinition,
+} from "@earendil-works/pi-coding-agent";
 import { type Component, Container, Spacer, Text, truncateToWidth } from "@earendil-works/pi-tui";
 import {
 	argHint,
 	formatDuration,
 	parseLabel,
+	RowClicks,
 	readStyle,
 	readView,
 	type StepLabel,
 	type Style,
 	type View,
 } from "./label.ts";
+
+const CHOICES = { view: ["full", "summary"], style: ["stacked", "divider"] } as const;
+type Key = keyof typeof CHOICES;
 
 // Arguments that carry a script (bash command, codemode/Luau code, Python script, Cypher statement…).
 // Prose fields like write's `content` are left out: a markdown `# [1.0.0]` heading is not a label.
@@ -47,21 +58,72 @@ const LABEL_RULE =
 export default function (pi: ExtensionAPI) {
 	let style: Style = "stacked";
 	let view: View = "full";
-	pi.on("session_start", () => {
+	// Renderers have no ctx; they need the global ctrl+o state to tell a click on one row from a toggle of all rows.
+	let ui: ExtensionUIContext | undefined;
+	pi.on("session_start", (_event, ctx) => {
 		const settings = pi.getSettings();
 		style = readStyle(settings);
 		view = readView(settings);
+		ui = ctx.ui;
 	});
+
+	/** setToolsExpanded only redraws the rows when the value changes, so flip it and back. */
+	function redraw(ui: ExtensionUIContext) {
+		const expanded = ui.getToolsExpanded();
+		ui.setToolsExpanded(!expanded);
+		ui.setToolsExpanded(expanded);
+	}
+
+	function set(key: Key, value: string, ui: ExtensionUIContext) {
+		if (key === "view") view = value as View;
+		else style = value as Style;
+		redraw(ui);
+	}
 
 	pi.registerShortcut("alt+o", {
 		description: "Toggle one-line tool rows (step label, status, time)",
 		handler: async (ctx) => {
-			view = view === "summary" ? "full" : "summary";
-			// setToolsExpanded only redraws the rows when the value changes, so flip it and back.
-			const expanded = ctx.ui.getToolsExpanded();
-			ctx.ui.setToolsExpanded(!expanded);
-			ctx.ui.setToolsExpanded(expanded);
+			set("view", view === "summary" ? "full" : "summary", ctx.ui);
 			ctx.ui.notify(`Tool rows: ${view}`, "info");
+		},
+	});
+
+	pi.registerCommand("step-labels", {
+		description: "Set step-labels' view (full|summary) or style (stacked|divider) and save it to settings.json",
+		getArgumentCompletions(prefix) {
+			const items = Object.entries(CHOICES).flatMap(([key, values]) => values.map((v) => `${key} ${v}`));
+			const matches = items.filter((item) => item.startsWith(prefix.trimStart()));
+			return matches.length ? matches.map((value) => ({ value, label: value })) : null;
+		},
+		handler: async (args, ctx) => {
+			let [key, value] = args.trim().split(/\s+/) as [string?, string?];
+			if (!key) {
+				const current = { view, style };
+				const picked = await ctx.ui.select(
+					"step-labels",
+					Object.keys(CHOICES).map((k) => `${k}: ${current[k as Key]}`),
+				);
+				key = picked?.split(":")[0];
+				if (!key) return;
+			}
+			if (!(key in CHOICES)) {
+				ctx.ui.notify(`step-labels: unknown setting "${key}", use view or style`, "error");
+				return;
+			}
+			const choices: readonly string[] = CHOICES[key as Key];
+			value ??= await ctx.ui.select(`step-labels ${key}`, [...choices]);
+			if (!value) return;
+			if (!choices.includes(value)) {
+				ctx.ui.notify(`step-labels: ${key} is one of ${choices.join(", ")}`, "error");
+				return;
+			}
+			set(key as Key, value, ctx.ui);
+			try {
+				const path = saveSetting(key, value);
+				ctx.ui.notify(`step-labels: ${key} = ${value}, saved to ${path}`, "info");
+			} catch (error) {
+				ctx.ui.notify(`step-labels: ${key} = ${value} for this session; not saved: ${(error as Error).message}`, "error");
+			}
 		},
 	});
 
@@ -76,8 +138,9 @@ export default function (pi: ExtensionAPI) {
 		const definition = next();
 		if (!definition) return definition;
 		const { renderCall, renderResult } = definition;
-		// This resolver runs once per tool row, so `built` is per row.
+		// This resolver runs once per tool row, so `built` and `row` are per row.
 		let built = false;
+		const row = new RowClicks();
 
 		return {
 			...definition,
@@ -89,19 +152,31 @@ export default function (pi: ExtensionAPI) {
 					built = true;
 					return definition.renderShell;
 				}
-				return view === "summary" ? "self" : definition.renderShell;
+				return row.mode(view) === "summary" ? "self" : definition.renderShell;
 			},
 			renderResult(result, options, theme, context) {
-				if (view === "summary") return new Hidden();
-				// A renderer that throws gets pi's own fallback, which isn't exported to call directly.
-				if (!renderResult) throw new Error("no renderResult");
+				const mode = row.mode(view);
+				if (mode === "summary") return new Hidden();
+				// A row clicked open from the summary shows full first, then expanded, whatever its own flag says.
+				const expanded = mode === "native" ? options.expanded : mode === "expanded";
+				if (!renderResult) {
+					// A renderer that throws gets pi's own fallback, which isn't exported to call directly.
+					if (mode === "native") throw new Error("no renderResult");
+					return textPreview(result.content, expanded, theme);
+				}
 				const last = context.lastComponent instanceof Hidden ? undefined : context.lastComponent;
-				return renderResult(result, options, theme, { ...context, lastComponent: last });
+				return renderResult(result, { ...options, expanded }, theme, { ...context, expanded, lastComponent: last });
 			},
 			renderCall(args, theme, context) {
-				if (view === "summary") return summaryLine(toolName, args, theme, context);
+				const before = row.mode(view);
+				row.track(context.expanded, ui?.getToolsExpanded(), view);
+				const mode = row.mode(view);
+				// pi chose this redraw's container from renderShell before calling us; when that changes, draw once more.
+				if ((before === "summary") !== (mode === "summary")) queueMicrotask(context.invalidate);
+				if (mode === "summary") return summaryLine(toolName, args, theme, context);
 				stopTicker(context.state);
 				if (!renderCall) throw new Error("no renderCall");
+				if (mode !== "native") context = { ...context, expanded: mode === "expanded" };
 				const last = context.lastComponent instanceof SummaryLine ? undefined : context.lastComponent;
 				const wrapper = last instanceof Wrapper ? last : undefined;
 				const found = args && typeof args === "object" ? findScript(args as Args) : undefined;
@@ -129,6 +204,35 @@ export default function (pi: ExtensionAPI) {
 			},
 		};
 	});
+}
+
+/** Writes `stepLabels.<key>` into the global settings.json, leaving every other key as it is. */
+function saveSetting(key: string, value: string): string {
+	const path = join(getAgentDir(), "settings.json");
+	let text = "{}";
+	try {
+		text = readFileSync(path, "utf-8");
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+	}
+	// JSON.parse throws on a file it can't read, so a broken settings.json is never overwritten.
+	const settings = JSON.parse(text.replace(/^\uFEFF/, "")) as { stepLabels?: Record<string, string> };
+	settings.stepLabels = { ...settings.stepLabels, [key]: value };
+	// pi writes settings with the same formatting, and its own saves merge into the file, so this key survives them.
+	writeFileSync(path, JSON.stringify(settings, null, 2), "utf-8");
+	return path;
+}
+
+/** pi's plain-text result fallback: the text content, cut to 10 lines unless expanded. */
+function textPreview(content: { type: string; text?: string }[], expanded: boolean, theme: Theme): Text {
+	const lines = content
+		.flatMap((part) => (part.type === "text" && part.text ? [part.text] : []))
+		.join("\n")
+		.split("\n");
+	const shown = expanded ? lines : lines.slice(0, 10);
+	let text = shown.map((line) => theme.fg("toolOutput", line)).join("\n");
+	if (lines.length > shown.length) text += theme.fg("muted", `\n... (${lines.length - shown.length} more lines)`);
+	return new Text(text, 0, 0);
 }
 
 type Theme = Parameters<NonNullable<ToolDefinition["renderCall"]>>[1];

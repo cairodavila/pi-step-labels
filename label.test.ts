@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { argHint, formatDuration, parseLabel, readStyle, readView } from "./label.ts";
+import { argHint, formatDuration, parseLabel, RowClicks, readStyle, readView } from "./label.ts";
 
 test("shell label is lifted off the first line", () => {
 	assert.deepEqual(parseLabel("# [build] compile it\nmake -j8\nls"), {
@@ -54,6 +54,48 @@ test("view comes from stepLabels.view, defaulting to full", () => {
 	assert.equal(readView({ stepLabels: { view: "summary" } }), "summary");
 	assert.equal(readView({ stepLabels: { view: "tiny" } }), "full");
 	assert.equal(readView(undefined), "full");
+});
+
+test("clicks step a summary row to full, expanded, then back to summary", () => {
+	const row = new RowClicks();
+	row.track(false, false, "summary");
+	assert.equal(row.mode("summary"), "summary");
+	row.track(true, false, "summary");
+	assert.equal(row.mode("summary"), "full");
+	row.track(false, false, "summary");
+	assert.equal(row.mode("summary"), "expanded");
+	row.track(true, false, "summary");
+	assert.equal(row.mode("summary"), "summary");
+	assert.equal(row.mode("full"), "native");
+});
+
+test("redraws without a flip are not clicks", () => {
+	const row = new RowClicks();
+	row.track(false, false, "summary");
+	row.track(false, false, "summary");
+	assert.equal(row.mode("summary"), "summary");
+});
+
+test("ctrl+o and the view toggle start every row over", () => {
+	const row = new RowClicks();
+	row.track(false, false, "summary");
+	row.track(true, false, "summary");
+	row.track(true, true, "summary"); // ctrl+o: global now matches the clicked row
+	assert.equal(row.mode("summary"), "summary");
+	row.track(false, true, "summary");
+	assert.equal(row.mode("summary"), "full");
+	row.track(false, true, "full");
+	row.track(false, true, "summary");
+	assert.equal(row.mode("summary"), "summary");
+});
+
+test("a new row built collapsed under expanded output is not a click", () => {
+	const row = new RowClicks();
+	row.track(false, true, "summary"); // the constructor draws it collapsed
+	row.track(true, true, "summary"); // then pi sets it to the global value
+	assert.equal(row.mode("summary"), "summary");
+	row.track(false, true, "summary");
+	assert.equal(row.mode("summary"), "full");
 });
 
 test("durations read as ms, seconds, then minutes", () => {

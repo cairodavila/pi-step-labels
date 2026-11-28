@@ -40,6 +40,40 @@ export function readView(settings: unknown): View {
 	return view === "summary" ? "summary" : "full";
 }
 
+/** How one row is drawn: pi's own way, or in summary view one line, the full call, or the full call expanded. */
+export type RowMode = "native" | "summary" | "full" | "expanded";
+
+const SUMMARY_CYCLE = ["summary", "full", "expanded"] as const;
+
+/**
+ * Counts clicks on one tool row. A click flips only that row's `expanded`; ctrl+o (and the view toggle) sets every
+ * row to the global value. So a flip while the global value and the view stay the same is a click, and any change
+ * to either starts the row over. In summary view, clicks step summary → full → expanded → summary.
+ */
+export class RowClicks {
+	private clicks = 0;
+	/** pi builds a row collapsed and then sets it to the global value; flips before that first match aren't clicks. */
+	private synced = false;
+	private expanded?: boolean;
+	private global?: boolean;
+	private view?: View;
+
+	track(expanded: boolean, global: boolean | undefined, view: View) {
+		if (global !== this.global || view !== this.view) {
+			this.clicks = 0;
+			this.synced = false;
+		} else if (this.synced && expanded !== this.expanded) this.clicks++;
+		if (expanded === global) this.synced = true;
+		this.expanded = expanded;
+		this.global = global;
+		this.view = view;
+	}
+
+	mode(view: View): RowMode {
+		return view === "summary" ? SUMMARY_CYCLE[this.clicks % 3] : "native";
+	}
+}
+
 /** `340ms`, `1.2s`, `2m05s`. */
 export function formatDuration(ms: number): string {
 	if (ms < 1000) return `${Math.round(ms)}ms`;

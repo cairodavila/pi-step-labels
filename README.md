@@ -54,19 +54,27 @@ two styles, set with `stepLabels.style` in pi's `settings.json` (`~/.pi/agent/se
 
 <img src="https://raw.githubusercontent.com/cairodavila/pi-step-labels/main/assets/divider.png" alt="the divider style: a thin line separates each header from the call below it" width="380">
 
-the setting is read when a session starts; run `/reload` after changing it.
+the setting is read when a session starts; run `/reload` after changing it, or use `/step-labels` below.
+
+## `/step-labels`
+
+`/step-labels` opens a menu with both settings; `/step-labels view summary` or `/step-labels style divider` sets one directly (tab completes the values). the change shows at once and is saved to `stepLabels` in the global `settings.json`, leaving the rest of the file as it is. a project's `.pi/settings.json` still wins over it in later sessions.
 
 ## summary view
 
 `alt+o` switches every tool row to one line: the tool name, the step and description (or, for calls without a label, the first argument, like `read`'s path), then the status and time. a running call shows a clock that ticks every second; a finished one shows ✓ or ✗ and the duration pi recorded, which is kept in the session, so resumed history has it too. the script and its output are hidden until you press `alt+o` again. `ctrl+o` still collapses and expands output in the normal view.
 
+clicking a row in summary view opens just that row: the first click shows it the normal way, the second expands it like `ctrl+o`, the third folds it back to one line. `ctrl+o` and `alt+o` fold every row back.
+
 <img src="https://raw.githubusercontent.com/cairodavila/pi-step-labels/main/assets/summary.png" alt="the summary view: each tool call is one line with its step, description, status and time" width="540">
 
-to start every session in it:
+to start every session in it, run `/step-labels view summary`, or set:
 
 ```json
 { "stepLabels": { "view": "summary" } }
 ```
+
+`alt+o` itself only changes the current session.
 
 the summary view covers every tool with a renderer, not just the labeled ones.
 
