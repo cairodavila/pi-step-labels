@@ -51,8 +51,9 @@ export type RowMode = "native" | "summary" | "full" | "expanded";
  */
 export class RowClicks {
 	private stage: "summary" | "full" | "expanded" = "summary";
-	/** Whether the expanded row would show more than the full one; the renderer keeps this current. */
-	canExpand = true;
+	/** Whether the call and the result look the same expanded as in the full step; the renderer keeps these current. */
+	callSame = false;
+	resultSame = false;
 	/** pi builds a row collapsed and then sets it to the global value; flips before that first match aren't clicks. */
 	private synced = false;
 	private expanded?: boolean;
@@ -64,7 +65,8 @@ export class RowClicks {
 			this.stage = "summary";
 			this.synced = false;
 		} else if (this.synced && expanded !== this.expanded) {
-			this.stage = this.stage === "summary" ? "full" : this.stage === "full" && this.canExpand ? "expanded" : "summary";
+			const canExpand = !(this.callSame && this.resultSame);
+			this.stage = this.stage === "summary" ? "full" : this.stage === "full" && canExpand ? "expanded" : "summary";
 		}
 		if (expanded === global) this.synced = true;
 		this.expanded = expanded;

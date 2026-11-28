@@ -12,6 +12,7 @@ import {
 	formatDuration,
 	parseLabel,
 	RowClicks,
+	type RowMode,
 	readStyle,
 	readView,
 	type StepLabel,
@@ -82,7 +83,7 @@ export default function (pi: ExtensionAPI) {
 
 	pi.registerShortcut("alt+o", {
 		description: "Toggle one-line tool rows (step label, status, time)",
-		handler: async (ctx) => {
+		handler: (ctx) => {
 			set("view", view === "summary" ? "full" : "summary", ctx.ui);
 			ctx.ui.notify(`Tool rows: ${view}`, "info");
 		},
@@ -141,9 +142,26 @@ export default function (pi: ExtensionAPI) {
 		// This resolver runs once per tool row, so `built` and `row` are per row.
 		let built = false;
 		const row = new RowClicks();
-		// Whether each slot draws the same collapsed and expanded, so a click on the full row has nothing to open.
-		let callSame = false;
-		let resultSame = false; // until a final result has been compared, a click may still have more to open
+
+		/** The call as pi draws it, with its label lifted into a header above. */
+		function drawCall(args: unknown, theme: Theme, context: RenderContext): Component {
+			if (!renderCall) throw new Error("no renderCall"); // pi then draws its own fallback
+			const last = context.lastComponent instanceof SummaryLine ? undefined : context.lastComponent;
+			const wrapper = last instanceof Wrapper ? last : undefined;
+			const found = args && typeof args === "object" ? findScript(args as Args) : undefined;
+			if (!found) return renderCall(args, theme, { ...context, lastComponent: wrapper ? wrapper.inner : last });
+
+			const inner = renderCall(found.args, theme, { ...context, args: found.args, lastComponent: wrapper?.inner });
+			// codemode draws its own "codemode" title first; the header already names the tool.
+			if (toolName === "codemode" && inner instanceof Container) {
+				const title = inner.children[0];
+				if (title) inner.removeChild(title);
+			}
+			const out = wrapper ?? new Wrapper();
+			const separator = style === "divider" ? (line: string) => theme.fg("borderMuted", line) : undefined;
+			out.set(callHeader(toolName, args as Args, found.label, theme), inner, separator);
+			return out;
+		}
 
 		return {
 			...definition,
@@ -160,24 +178,17 @@ export default function (pi: ExtensionAPI) {
 			renderResult(result, options, theme, context) {
 				const mode = row.mode(view);
 				if (mode === "summary") return new Hidden();
-				// A row clicked open from the summary shows full first, then expanded, whatever its own flag says.
-				const expanded = mode === "native" ? options.expanded : mode === "expanded";
-				if (!renderResult) {
-					// A renderer that throws gets pi's own fallback, which isn't exported to call directly.
-					if (mode === "native") throw new Error("no renderResult");
-					if (mode === "full" && !options.isPartial) {
-						resultSame = sameExpanded((e) => textPreview(result.content, e, theme));
-						row.canExpand = !(callSame && resultSame);
-					}
-					return textPreview(result.content, expanded, theme);
-				}
+				// A renderer that throws gets pi's own fallback, which isn't exported to call directly.
+				if (!renderResult && mode === "native") throw new Error("no renderResult");
+				const draw = (expanded: boolean, ctx: typeof context) =>
+					renderResult
+						? renderResult(result, { ...options, expanded }, theme, ctx)
+						: textPreview(result.content, expanded, theme);
 				// Not while running: the output still grows, and bash's renderer would start a timer in the probe's state.
-				if (mode === "full" && !options.isPartial) {
-					resultSame = sameExpanded((e) => renderResult(result, { ...options, expanded: e }, theme, probe(context, e)));
-					row.canExpand = !(callSame && resultSame);
-				}
+				if (mode === "full" && !options.isPartial) row.resultSame = sameExpanded((e) => draw(e, probe(context, e)));
+				const expanded = shownExpanded(mode, options.expanded);
 				const last = context.lastComponent instanceof Hidden ? undefined : context.lastComponent;
-				return renderResult(result, { ...options, expanded }, theme, { ...context, expanded, lastComponent: last });
+				return draw(expanded, { ...context, expanded, lastComponent: last });
 			},
 			renderCall(args, theme, context) {
 				const before = row.mode(view);
@@ -186,38 +197,10 @@ export default function (pi: ExtensionAPI) {
 				// pi chose this redraw's container from renderShell before calling us; when that changes, draw once more.
 				if ((before === "summary") !== (mode === "summary")) queueMicrotask(context.invalidate);
 				if (mode === "summary") return summaryLine(toolName, args, theme, context);
+
 				stopTicker(context.state);
-				if (!renderCall) throw new Error("no renderCall");
-				if (mode === "full" && !context.isPartial) {
-					const shown = (args && typeof args === "object" ? findScript(args as Args)?.args : undefined) ?? args;
-					callSame = sameExpanded((e) => renderCall(shown, theme, { ...probe(context, e), args: shown }));
-					row.canExpand = !(callSame && resultSame);
-				}
-				if (mode !== "native") context = { ...context, expanded: mode === "expanded" };
-				const last = context.lastComponent instanceof SummaryLine ? undefined : context.lastComponent;
-				const wrapper = last instanceof Wrapper ? last : undefined;
-				const found = args && typeof args === "object" ? findScript(args as Args) : undefined;
-				if (!found) return renderCall(args, theme, { ...context, lastComponent: wrapper ? wrapper.inner : last });
-
-				const inner = renderCall(found.args, theme, { ...context, args: found.args, lastComponent: wrapper?.inner });
-				// codemode draws its own "codemode" title first; the header already names the tool.
-				if (toolName === "codemode" && inner instanceof Container) {
-					const title = inner.children[0];
-					if (title) inner.removeChild(title);
-				}
-
-				let header = theme.fg("accent", theme.bold(toolName));
-				const proxied = (args as Args).tool;
-				if (typeof proxied === "string") header += " " + theme.fg("muted", proxied);
-				const { label } = found;
-				if (label) {
-					header += "\n" + theme.fg("toolTitle", theme.bold(label.step));
-					if (label.description) header += theme.fg("muted", ` ${label.marker} `) + theme.fg("text", label.description);
-				}
-				const out = wrapper ?? new Wrapper();
-				const separator = style === "divider" ? (line: string) => theme.fg("borderMuted", line) : undefined;
-				out.set(header, inner, separator);
-				return out;
+				if (mode === "full" && !context.isPartial) row.callSame = sameExpanded((e) => drawCall(args, theme, probe(context, e)));
+				return drawCall(args, theme, { ...context, expanded: shownExpanded(mode, context.expanded) });
 			},
 		};
 	});
@@ -278,12 +261,32 @@ function textPreview(content: { type: string; text?: string }[], expanded: boole
 type Theme = Parameters<NonNullable<ToolDefinition["renderCall"]>>[1];
 type RenderContext = Parameters<NonNullable<ToolDefinition["renderCall"]>>[2];
 
+/** A row clicked open from the summary shows full first, then expanded, whatever its own flag says. */
+function shownExpanded(mode: RowMode, expanded: boolean): boolean {
+	return mode === "native" ? expanded : mode === "expanded";
+}
+
+/** The tool name, and for an MCP proxy the server tool it called. */
+function toolTitle(toolName: string, args: Args, theme: Theme): string {
+	const title = theme.fg("accent", theme.bold(toolName));
+	return typeof args.tool === "string" ? `${title} ${theme.fg("muted", args.tool)}` : title;
+}
+
+/** The tool title, then the step and description on their own line. */
+function callHeader(toolName: string, args: Args, label: StepLabel | undefined, theme: Theme): string {
+	let header = toolTitle(toolName, args, theme);
+	if (label) {
+		header += "\n" + theme.fg("toolTitle", theme.bold(label.step));
+		if (label.description) header += theme.fg("muted", ` ${label.marker} `) + theme.fg("text", label.description);
+	}
+	return header;
+}
+
 /** One line: tool name, `[step] description` (or the first argument), status and time. */
 function summaryLine(toolName: string, args: unknown, theme: Theme, context: RenderContext): SummaryLine {
 	const line = context.lastComponent instanceof SummaryLine ? context.lastComponent : new SummaryLine();
 	const call = args && typeof args === "object" ? (args as Args) : {};
-	let text = theme.fg("accent", theme.bold(toolName));
-	if (typeof call.tool === "string") text += " " + theme.fg("muted", call.tool);
+	let text = toolTitle(toolName, call, theme);
 	const label = findScript(call)?.label;
 	if (label) {
 		text += "  " + theme.fg("toolTitle", theme.bold(label.step));

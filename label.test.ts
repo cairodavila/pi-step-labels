@@ -74,9 +74,19 @@ test("a row with nothing more to expand folds back on the second click", () => {
 	row.track(false, false, "summary");
 	row.track(true, false, "summary");
 	assert.equal(row.mode("summary"), "full");
-	row.canExpand = false;
+	row.callSame = true;
+	row.resultSame = true;
 	row.track(false, false, "summary");
 	assert.equal(row.mode("summary"), "summary");
+});
+
+test("a row still expands when only its call looks the same", () => {
+	const row = new RowClicks();
+	row.track(false, false, "summary");
+	row.track(true, false, "summary");
+	row.callSame = true;
+	row.track(false, false, "summary");
+	assert.equal(row.mode("summary"), "expanded");
 });
 
 test("redraws without a flip are not clicks", () => {
